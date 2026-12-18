@@ -1,128 +1,32 @@
 name: Branch Protection Check
-
-on:
-  pull_request:
-    branches: [ main, staging ]
-  push:
-    branches: [ main, staging, develop ]
-
 jobs:
   branch-protection-check:
     runs-on: ubuntu-latest
-    
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
-        
     - name: Check branch naming conventions
-      run: |
-        echo "🔍 Checking branch naming conventions..."
-        
-        BRANCH_NAME="${{ github.head_ref || github.ref_name }}"
-        echo "Current branch: $BRANCH_NAME"
-        
-        # Allow core branches
-        if [[ "$BRANCH_NAME" =~ ^(main|staging|develop|draft)$ ]]; then
-          echo "✅ Core branch - naming check passed"
-          exit 0
-        fi
-        
-        # Check feature branches
-        if [[ "$BRANCH_NAME" =~ ^feature/[a-z0-9-]+$ ]]; then
-          echo "✅ Feature branch naming is correct"
-          exit 0
-        fi
-        
-        # Check experiment branches
-        if [[ "$BRANCH_NAME" =~ ^experiment/[a-z0-9-]+$ ]]; then
-          echo "✅ Experiment branch naming is correct"
-          exit 0
-        fi
-        
-        # Check personal branches
-        if [[ "$BRANCH_NAME" =~ ^personal/[a-z0-9-]+/[a-z0-9-]+$ ]]; then
-          echo "✅ Personal branch naming is correct"
-          exit 0
-        fi
-        
-        # Check hotfix branches
-        if [[ "$BRANCH_NAME" =~ ^hotfix/[a-z0-9-]+$ ]]; then
-          echo "✅ Hotfix branch naming is correct"
-          exit 0
-        fi
-        
-        echo "❌ Branch naming convention violation!"
-        echo "Expected formats:"
-        echo "  - feature/your-feature-name"
-        echo "  - experiment/your-experiment"
-        echo "  - personal/username/purpose"
-        echo "  - hotfix/fix-description"
-        exit 1
-        
+      run: "echo \"\U0001F50D Checking branch naming conventions...\"\n\nBRANCH_NAME=\"${{ github.head_ref || github.ref_name }}\"\necho \"Current branch: $BRANCH_NAME\"\n\n# Allow core branches\nif [[ \"$BRANCH_NAME\" =~ ^(main|staging|develop|draft)$ ]]; then\n  echo \"✅ Core branch - naming check passed\"\n  exit 0\nfi\n\n# Check feature branches\nif [[ \"$BRANCH_NAME\" =~ ^feature/[a-z0-9-]+$ ]]; then\n  echo \"✅ Feature branch naming is correct\"\n  exit 0\nfi\n\n# Check experiment branches\nif [[ \"$BRANCH_NAME\" =~ ^experiment/[a-z0-9-]+$ ]]; then\n  echo \"✅ Experiment branch naming is correct\"\n  exit 0\nfi\n\n# Check personal branches\nif [[ \"$BRANCH_NAME\" =~ ^personal/[a-z0-9-]+/[a-z0-9-]+$ ]]; then\n  echo \"✅ Personal branch naming is correct\"\n  exit 0\nfi\n\n# Check hotfix branches\nif [[ \"$BRANCH_NAME\" =~ ^hotfix/[a-z0-9-]+$ ]]; then\n  echo \"✅ Hotfix branch naming is correct\"\n  exit 0\nfi\n\necho \"❌ Branch naming convention violation!\"\necho \"Expected formats:\"\necho \"  - feature/your-feature-name\"\necho \"  - experiment/your-experiment\"\necho \"  - personal/username/purpose\"\necho \"  - hotfix/fix-description\"\nexit 1\n"
     - name: Check commit message format
       if: github.event_name == 'pull_request'
-      run: |
-        echo "🔍 Checking commit message format..."
-        
-        # Get commits in this PR
-        git log --format="%s" origin/${{ github.base_ref }}..${{ github.head_ref }} > pr_commits.txt
-        
-        while IFS= read -r commit_msg; do
-          echo "Checking: $commit_msg"
-          
-          # Check conventional commit format
-          if [[ "$commit_msg" =~ ^(feat|fix|docs|style|refactor|test|chore|WIP)(\(.+\))?: .+ ]]; then
-            echo "✅ Commit message format is correct"
-          else
-            echo "❌ Commit message format violation: $commit_msg"
-            echo "Expected format: type(scope): description"
-            echo "Types: feat, fix, docs, style, refactor, test, chore, WIP"
-            exit 1
-          fi
-        done < pr_commits.txt
-        
+      run: "echo \"\U0001F50D Checking commit message format...\"\n\n# Get commits in this PR\ngit log --format=\"%s\" origin/${{ github.base_ref }}..${{ github.head_ref }} > pr_commits.txt\n\nwhile IFS= read -r commit_msg; do\n  echo \"Checking: $commit_msg\"\n  \n  # Check conventional commit format\n  if [[ \"$commit_msg\" =~ ^(feat|fix|docs|style|refactor|test|chore|WIP)(\\(.+\\))?: .+ ]]; then\n    echo \"✅ Commit message format is correct\"\n  else\n    echo \"❌ Commit message format violation: $commit_msg\"\n    echo \"Expected format: type(scope): description\"\n    echo \"Types: feat, fix, docs, style, refactor, test, chore, WIP\"\n    exit 1\n  fi\ndone < pr_commits.txt\n"
     - name: Check for direct commits to protected branches
       if: github.event_name == 'push'
-      run: |
-        BRANCH_NAME="${{ github.ref_name }}"
-        
-        if [[ "$BRANCH_NAME" == "main" ]]; then
-          echo "❌ Direct commits to main branch are not allowed!"
-          echo "Please use pull requests for all changes to main."
-          exit 1
-        fi
-        
-        if [[ "$BRANCH_NAME" == "staging" ]]; then
-          echo "⚠️ Direct commits to staging detected"
-          echo "Staging commits should typically come from develop branch"
-        fi
-        
+      run: "BRANCH_NAME=\"${{ github.ref_name }}\"\n\nif [[ \"$BRANCH_NAME\" == \"main\" ]]; then\n  echo \"❌ Direct commits to main branch are not allowed!\"\n  echo \"Please use pull requests for all changes to main.\"\n  exit 1\nfi\n\nif [[ \"$BRANCH_NAME\" == \"staging\" ]]; then\n  echo \"⚠️ Direct commits to staging detected\"\n  echo \"Staging commits should typically come from develop branch\"\nfi\n"
     - name: Check for large files
-      run: |
-        echo "🔍 Checking for large files..."
-        
-        # Find files larger than 10MB
-        large_files=$(find . -type f -size +10M -not -path "./.git/*" || true)
-        
-        if [ -n "$large_files" ]; then
-          echo "❌ Large files detected:"
-          echo "$large_files"
-          echo "Please use Git LFS for files larger than 10MB"
-          exit 1
-        else
-          echo "✅ No large files detected"
-        fi
-        
+      run: "echo \"\U0001F50D Checking for large files...\"\n\n# Find files larger than 10MB\nlarge_files=$(find . -type f -size +10M -not -path \"./.git/*\" || true)\n\nif [ -n \"$large_files\" ]; then\n  echo \"❌ Large files detected:\"\n  echo \"$large_files\"\n  echo \"Please use Git LFS for files larger than 10MB\"\n  exit 1\nelse\n  echo \"✅ No large files detected\"\nfi\n"
     - name: Security scan
-      run: |
-        echo "🔍 Scanning for sensitive data..."
-        
-        # Check for potential secrets
-        if grep -r -i -E "(password|secret|token|key|api)" --include="*.js" --include="*.html" --include="*.md" . | grep -v -E "(example|placeholder|YOUR_|<your|dummy)" | head -5; then
-          echo "⚠️ Potential sensitive data detected. Please review."
-          echo "Make sure no real secrets are committed."
-        else
-          echo "✅ No obvious sensitive data detected"
-        fi
+      run: "echo \"\U0001F50D Scanning for sensitive data...\"\n\n# Check for potential secrets\nif grep -r -i -E \"(password|secret|token|key|api)\" --include=\"*.js\" --include=\"*.html\" --include=\"*.md\" . | grep -v -E \"(example|placeholder|YOUR_|<your|dummy)\" | head -5; then\n  echo \"⚠️ Potential sensitive data detected. Please review.\"\n  echo \"Make sure no real secrets are committed.\"\nelse\n  echo \"✅ No obvious sensitive data detected\"\nfi"
+'on':
+  pull_request:
+    branches:
+    - main
+    - staging
+  push:
+    branches:
+    - main
+    - staging
+    - develop
+  workflow_dispatch: null
